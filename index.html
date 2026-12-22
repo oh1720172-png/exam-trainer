@@ -53,7 +53,8 @@ function home(){clearInterval(tm);const old=loadS(),pr=loadS(PKEY);app.innerHTML
 ${old?`<div class="card row"><span>${old.done?'آخر نتيجة':'امتحان لم يكتمل'} · <b>${esc(old.name)}</b></span><button class="gd" onclick="resume()">${old.done?'عرض النتيجة':'استكمال'}</button></div>`:''}
 ${pr?`<div class="card row"><span>${pr.done?'آخر تدريب مجموعات':'تدريب مجموعات لم يكتمل'}</span><button class="l" onclick="resume(PKEY)">${pr.done?'عرض النتيجة':'استكمال'}</button></div>`:''}
 ${groups()}
-<div class="rules"><div>⏱ كل اختبار له وقته، وعند انتهائه ينتقل للتالي ويُحسب ما أجبته فقط، بلا رجوع. العداد يستمر لو أغلقت الصفحة. ترتيب الأقسام ومددها تقديرية.</div><div>⚡ نحو 15 ثانية للسؤال. لا تقف على الصعب.</div><div>💡 التلميح مغلق حتى تضغط عليه، ويُحسب في التقرير.</div><div>🧭 أسئلة الشخصية بلا إجابة رسمية: أجب بصدق وثبات.</div></div>
+<div class="card" style="border-color:var(--g)">⚠️ <b>في التدريب ده بس:</b> بعد كل اختبار بتقف، ومش بتنتقل للي بعده غير لما تدوس «ابدأ الاختبار التالي». <b>ده مش موجود في الامتحان الحقيقي</b>، هناك لما الوقت يخلص بيدخلك على اللي بعده على طول.</div>
+<div class="rules"><div>⏱ كل اختبار له وقته، ويُحسب ما أجبته فقط، بلا رجوع. العداد يستمر لو أغلقت الصفحة. ترتيب الأقسام ومددها تقديرية.</div><div>⚡ نحو 15 ثانية للسؤال. لا تقف على الصعب.</div><div>💡 التلميح مغلق حتى تضغط عليه، ويُحسب في التقرير.</div><div>🧭 أسئلة الشخصية بلا إجابة رسمية: أجب بصدق وثبات.</div></div>
 <p class="m" style="text-align:center">الأسئلة من ملفات تدريبية متداولة وليست أسئلة الامتحان الرسمي. إجاباتك تبقى على جهازك فقط.</p></div>`}
 function start(m){const name=$('#nm').value.trim();if(!name){$('#nm').focus();$('#nm').placeholder='الاسم مطلوب';return}const o=loadS();if(o&&!o.done&&!confirm('يوجد امتحان لم يكتمل وسيتم مسحه. متابعة؟'))return;
  S={name,mode:m,...build(m),cur:0,ans:{},hint:{},flag:{},time:{},i:0,start:Date.now(),done:0};S.end=Date.now()+S.sec[0].min*60000;store();run()}
@@ -75,9 +76,12 @@ function groupCard(){const G=analyseGroups(),by=v=>G.filter(x=>x.v===v),weak=by(
  ${G.map(x=>`<div class="r"><div class="row"><b>${x.n}</b><span class="${x.v===1?'bad':x.v===3?'good':''}">${x.label}</span></div><div class="m">${x.t}</div><button class="l" onclick="practice([${x.g}])">اتمرن عليها</button></div>`).join('')}
  ${focus.length?`<button class="gd" style="width:100%" onclick="practice([${focus}])">اتمرن على المجموعات اللي محتاجة شغل</button>`:''}</div>`}
 
-function run(){clearInterval(tm);while(Date.now()>=S.end){if(S.cur>=S.sec.length-1)return finish();S.cur++;S.i=S.sec[S.cur].from;S.end+=S.sec[S.cur].min*60000}store();showH=false;t0=Date.now();draw();tm=setInterval(tick,500);tick()}
-function tick(){const l=Math.max(0,Math.ceil((S.end-Date.now())/1000)),e=$('#tm');if(e){e.textContent=String(l/60|0).padStart(2,'0')+':'+String(l%60).padStart(2,'0');const r=$('#ring');r.style.setProperty('--p',l/(S.sec[S.cur].min*60));r.className='ring'+(l<60?' warn':'')}if(!l)nextSec(S.end)}
-function nextSec(at){spend();if(S.cur>=S.sec.length-1)return finish();S.cur++;S.i=S.sec[S.cur].from;S.end=at+S.sec[S.cur].min*60000;t0=Date.now();showH=false;store();draw();scrollTo(0,0)}
+function run(){clearInterval(tm);if(S.wait)return pause();t0=Date.now();if(Date.now()>=S.end){t0=S.end;return nextSec()}showH=false;draw();tm=setInterval(tick,500);tick()}
+function tick(){const l=Math.max(0,Math.ceil((S.end-Date.now())/1000)),e=$('#tm');if(e){e.textContent=String(l/60|0).padStart(2,'0')+':'+String(l%60).padStart(2,'0');const r=$('#ring');r.style.setProperty('--p',l/(S.sec[S.cur].min*60));r.className='ring'+(l<60?' warn':'')}if(!l)nextSec()}
+function nextSec(){spend();if(S.cur>=S.sec.length-1)return finish();S.wait=Math.min(Date.now(),S.end);store();pause()}
+function pause(){clearInterval(tm);const c=S.sec[S.cur],x=S.sec[S.cur+1];let a=0;for(let i=c.from;i<c.to;i++)if(S.ans[i]!==undefined)a++;
+ app.innerHTML=`<div class="setup" style="padding-top:40px"><div class="card" style="text-align:center"><span class="chip">انتهى اختبار ${S.cur+1} من ${S.sec.length}</span><h2>${c.n}</h2><p>أجبت ${a} من ${c.to-c.from}</p><hr style="border-color:var(--l)"><p class="m">الاختبار التالي</p><h3>${x.n}</h3><p>${x.to-x.from} سؤال · ${x.min} دقيقة</p><button style="width:100%" onclick="startNext()">ابدأ الاختبار التالي</button><p class="m">الوقت لا يبدأ إلا عند الضغط. هذه الوقفة في التدريب فقط، وليست في الامتحان الحقيقي.</p></div></div>`;scrollTo(0,0)}
+function startNext(){if(!S.wait)return;S.paused=(S.paused||0)+Date.now()-S.wait;S.wait=0;S.cur++;S.i=S.sec[S.cur].from;S.end=Date.now()+S.sec[S.cur].min*60000;store();run();scrollTo(0,0)}
 function spend(){S.time[S.i]=(S.time[S.i]||0)+(Math.min(Date.now(),S.end)-t0)/1000;t0=Date.now()}
 function venn(t){const c=(x,y,r)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="#1c4a7218" stroke="#0f2a45" stroke-width="2"/>`;const m={sep:c(28,30,17)+c(72,30,17)+c(50,73,17),nest:c(50,50,44)+c(50,50,29)+c(50,50,14),two:c(50,50,45)+c(29,50,17)+c(71,50,17),insep:c(37,50,33)+c(37,50,14)+c(85,50,13),inter:c(35,50,30)+c(65,50,30)+c(50,50,11),chain:c(27,50,22)+c(50,50,22)+c(73,50,22)};return `<svg viewBox="0 0 100 100">${m[t]}</svg>`}
 const KIND={mx:'مصفوفات',sp:'تجميع الأشكال',vn:'استدلال لفظي',sq:'متتابعات',lg:'ملاحظة وذكاء',st:'مواقف مهنية',em:'تعبيرات الصور',sit:'مواقف',ps:'سمات شخصية'};
@@ -94,7 +98,7 @@ document.addEventListener('keydown',e=>{if(!S||S.done||!$('#tm'))return;const q=
 function go(i){const c=S.sec[S.cur];if(i<c.from||i>=c.to)return;spend();S.i=i;showH=false;store();draw();scrollTo(0,0)}
 function choose(j){S.ans[S.i]=j;store();draw();const i=S.i;setTimeout(()=>{if(S&&!S.done&&S.i===i)go(i+1)},220)}
 function hint(){showH=!showH;if(showH)S.hint[S.i]=1;store();draw()}function flag(){S.flag[S.i]=S.flag[S.i]?0:1;store();draw()}
-function end(){const c=S.sec[S.cur];let left=0;for(let i=c.from;i<c.to;i++)if(S.ans[i]===undefined)left++;const last=S.cur===S.sec.length-1;if(confirm((left?`باقي ${left} سؤال بدون إجابة. `:'')+(last?'إنهاء الامتحان؟':'الانتقال للاختبار التالي؟ لا يمكن الرجوع.')))nextSec(Date.now())}
+function end(){const c=S.sec[S.cur];let left=0;for(let i=c.from;i<c.to;i++)if(S.ans[i]===undefined)left++;const last=S.cur===S.sec.length-1;if(confirm((left?`باقي ${left} سؤال بدون إجابة. `:'')+(last?'إنهاء الامتحان؟':'إنهاء هذا الاختبار؟ لا يمكن الرجوع إليه.')))nextSec()}
 function finish(){clearInterval(tm);if(!S.done){spend();S.done=Math.min(Date.now(),S.end);store()}result()}
 function analyse(){const n=S.list.length,cat={},tr=D.T.map(()=>[0,0]);let ab=0,abOk=0,st=0,stOk=0;
  S.list.forEach((r,i)=>{const q=getQ(r),a=S.ans[i];if(r[0]==='A'){const k=q.k;cat[k]=cat[k]||[0,0];cat[k][1]++;if(a===q.a)cat[k][0]++;if(k==='st'){st++;if(a===q.a)stOk++}else{ab++;if(a===q.a)abOk++}}else if(q.tr!==undefined&&a!==undefined){tr[q.tr][1]++;if((a===0?1:-1)===q.d)tr[q.tr][0]++}});
@@ -104,7 +108,7 @@ function analyse(){const n=S.list.length,cat={},tr=D.T.map(()=>[0,0]);let ab=0,a
 const bar=(t,v,x)=>`<div class="sc"><div class="row"><span>${t}</span><b>${x}</b></div><div class="pg"><i style="width:${v*100}%;background:${v>=.7?'var(--ok)':v>=.5?'var(--g)':'var(--no)'}"></i></div></div>`;
 function radar(R){const v=R.tr.map(([p,t])=>t>=3?p/t:0),N=v.length,pt=(i,r)=>{const g=-Math.PI/2+i*2*Math.PI/N;return[210+Math.cos(g)*r,160+Math.sin(g)*r]},poly=f=>v.map((_,i)=>pt(i,f(i)).join(',')).join(' ');
 return`<svg class="radar" viewBox="0 0 420 320" direction="ltr">${[.25,.5,.75,1].map(k=>`<polygon points="${poly(()=>110*k)}" fill="none" stroke="#25314a"/>`).join('')}<polygon points="${poly(i=>110*v[i])}" fill="#22d3ee33" stroke="#22d3ee" stroke-width="2"/>${D.T.map((t,i)=>{const[x,y]=pt(i,134);return`<text x="${x}" y="${y}" fill="#8b9ab8" font-size="12" text-anchor="middle">${t}</text>`}).join('')}</svg>`}
-function result(){const R=analyse(),sec=Math.round((S.done-S.start)/1000),ans=Object.keys(S.ans).length,hints=Object.keys(S.hint).length;
+function result(){const R=analyse(),sec=Math.round((S.done-S.start-(S.paused||0))/1000),ans=Object.keys(S.ans).length,hints=Object.keys(S.hint).length;
  const names={mx:'المصفوفات',sp:'تجميع الأشكال',vn:'الاستدلال اللفظي',sq:'المتتابعات',lg:'الملاحظة والذكاء',st:'المواقف المهنية',em:'تعبيرات الصور'};
  const lvl=R.ready>=80?'جاهزية قوية':R.ready>=65?'جاهزية جيدة وتحتاج تثبيت':R.ready>=50?'متوسطة: ركّز على نقاط الضعف':'تحتاج تدريبًا إضافيًا';
  const tips=[];for(const k in R.cat){const[a,b]=R.cat[k];if(a/b<.6)tips.push(`راجع ${names[k]}: صحيح ${a} من ${b}.`)}
